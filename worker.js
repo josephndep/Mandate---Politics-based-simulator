@@ -9,7 +9,7 @@
 // Optional KV binding named LIMITS turns the daily limit on (see SETUP.md).
 
 const MODELS = { quick: "claude-haiku-5-5", default: "claude-sonnet-5-5" };
-const MAX_PROMPT = 20000;
+const MAX_PROMPT = 40000;
 
 export default {
   async fetch(request, env) {
@@ -46,7 +46,7 @@ export default {
       const key = `${day}:${who}`;
       const used = parseInt((await env.LIMITS.get(key)) || "0", 10);
       const limit = parseInt(env.DAILY_LIMIT || "300", 10);
-      if (used >= limit) return reply({ error: "Daily engine limit reached. The game will keep running offline until tomorrow." }, 429);
+      if (used >= limit) return reply({ error: "Daily engine limit reached. Come back tomorrow to carry on." }, 429);
       await env.LIMITS.put(key, String(used + 1), { expirationTtl: 60 * 60 * 26 });
     }
 
@@ -59,7 +59,7 @@ export default {
       },
       body: JSON.stringify({
         model,
-        max_tokens: 4000,
+        max_tokens: 16000,
         system: "You are the simulation engine of a political strategy game. Reply with one valid JSON value only: no prose, no markdown fences.",
         messages: [{ role: "user", content: prompt }],
       }),
