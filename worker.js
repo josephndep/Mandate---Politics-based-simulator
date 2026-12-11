@@ -50,7 +50,7 @@ export default {
       await env.LIMITS.put(key, String(used + 1), { expirationTtl: 60 * 60 * 26 });
     }
 
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
+    const ask = m => fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "x-api-key": env.ANTHROPIC_API_KEY,
@@ -58,12 +58,15 @@ export default {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model,
+        model: m,
         max_tokens: 16000,
         system: "You are the simulation engine of a political strategy game. Reply with one valid JSON value only: no prose, no markdown fences.",
         messages: [{ role: "user", content: prompt }],
       }),
     });
+    let res = await ask(model);
+    // if the main model is unavailable on this account, fall back to the quick one
+    if (!res.ok && model !== MODELS.quick && [400, 403, 404, 529].includes(res.status)) res = await ask(MODELS.quick);
     if (!res.ok) {
       const t = await res.text();
       return reply({ error: "Engine unavailable (" + res.status + ")", detail: t.slice(0, 300) }, 502);

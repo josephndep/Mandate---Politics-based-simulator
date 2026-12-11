@@ -51,6 +51,7 @@ label{font-size:14px;font-weight:600}
 .brkrel{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04)}.brkrel>b{display:block;margin-bottom:6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#bbb}.brkrel div{display:flex;gap:8px;align-items:baseline;padding:4px 0;font-size:14px}.brkrel .rcc{min-width:96px;font-weight:600}.brkrel .rwhy{flex:1;color:#ccc;line-height:1.4}.brkrel b{min-width:40px}
 .bio p{line-height:1.6;margin:0 0 10px}.biolab{font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--a) 22%,transparent);margin-left:8px;vertical-align:middle}.bio h4{margin:12px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--d)}.biokeys{list-style:none;padding:0;margin:0 0 10px}.biokeys li{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--l)}.biokeys em{font-style:normal;color:var(--d);min-width:96px;font-size:13px}
 .updbar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9500;display:flex;gap:12px;align-items:center;background:#151515;border:1px solid var(--fa,#d00);border-radius:14px;padding:12px 16px;box-shadow:0 10px 40px rgba(0,0,0,.6);color:#eee;max-width:min(760px,94vw);font-size:14px}.updbar[hidden]{display:none!important}.updbar span{flex:1;line-height:1.4}
+.bconnerr{color:#f0b0b0;font-size:13px;line-height:1.45;text-align:center;max-width:420px;margin:2px auto 8px}
 </style>
 </head>
 <body>
@@ -428,7 +429,7 @@ const GOOGLE_CLIENT_ID = CFG.GOOGLE_CLIENT_ID || "";
 // Address of your Cloudflare Worker (see SETUP.md), e.g. "https://mandate-engine.yourname.workers.dev". Mandate is online only: on your own website this must be set, or the game will not start.
 const ENGINE_URL = CFG.ENGINE_URL || "";
 // Version of this build. Saves from older versions are upgraded automatically when they load.
-const GAME_VER = "2026.12.11-0920", SAVE_VER = 5;
+const GAME_VER = "2026.12.11-2048", SAVE_VER = 5;
 const KEY = "rulerSim.v4";
 const START_YEAR = 2025;
 
@@ -514,7 +515,13 @@ function wrapEngine(e){if(!e)return null;return{json:async(p,o)=>{if(!navigator.
  try{const r=await e.json(p,o);netFail=0;return r}catch(err){if(err.limit)connLost(true);else if(++netFail>=2||!navigator.onLine)connLost();throw err}}}}
 const setEngine=e=>{samp=wrapEngine(e);engineTried=true;setTimeout(()=>{if(!bootDone&&S.step<=1)render();if(bootDone&&$("#bmenu"))bootMenu?.()},0)};
 if(engineReady)engineReady.then(s=>setEngine(s||(ENGINE_URL?workerEngine():null))).catch(()=>setEngine(ENGINE_URL?workerEngine():null));
-else setEngine(ENGINE_URL?workerEngine():null);
+else connectWorker();
+var connErr;
+async function connectWorker(){connErr="";if(!ENGINE_URL){connErr=window.MANDATE_CONFIG?"config.js is loaded, but ENGINE_URL in it is empty. Put your Worker's address between the quotes.":"config.js was not found next to index.html, or it has a typo. Check it is uploaded in the same place as index.html.";setEngine(null);return}
+ if(!/^https?:\/\/[^\s"']+$/.test(ENGINE_URL)){connErr=`ENGINE_URL in config.js doesn't look like a web address: ${ENGINE_URL}`;setEngine(null);return}
+ try{const r=await fetch(ENGINE_URL.replace(/\/$/,"")+"/",{cache:"no-store"});const j=await r.json().catch(()=>null);
+  if(!j||!j.ok){connErr=`The address ${ENGINE_URL} answered, but it is not the Mandate engine. Check the Worker has the Mandate code deployed.`;setEngine(null);return}
+  setEngine(workerEngine())}catch(e){connErr=`Can't reach the engine at ${ENGINE_URL}. Check the address in config.js matches your Worker's address exactly.`;setEngine(null)}}
 const isOnline=()=>!!samp&&navigator.onLine;
 let limitHit=false;
 function connLost(lim){if(lim)limitHit=true;let o=$("#connlost");if(!o){o=document.createElement("div");o.id="connlost";o.className="connlost";document.body.appendChild(o)}
@@ -576,14 +583,14 @@ async function pickCountry(code){
  document.querySelectorAll(".ctry").forEach(b=>b.classList.toggle("sel",b.dataset.c===code));
  const got=cache(code)||BUILTIN[code];
  if(got){S.data=norm(got,code);save();brief();$("#next").disabled=false;getCabinet(code).then(cabLine);return}
- if(!samp){$("#brief").innerHTML=`<div class="note" style="margin-top:20px">The briefing service for ${esc(NAME[code])} isn't available right now. Canada, the United States, Germany, India and Brazil are available offline.</div>`;$("#next").disabled=true;return}
+ if(!samp){$("#brief").innerHTML=`<div class="note" style="margin-top:20px">The briefing service for ${esc(NAME[code])} isn't available right now. Check your connection, then pick the country again.</div>`;$("#next").disabled=true;return}
  $("#brief").innerHTML=`<p class="mute" style="margin-top:20px">Preparing the January 2025 briefing for ${esc(NAME[code])}…</p>`;$("#next").disabled=true;
  try{
   const d=await samp.json(dataPrompt(NAME[code]),{modelTier:"default"});
   if(S.code!==code)return;
   const n=norm(d,code);if(!n.parties.length)throw new Error("empty");
   cache(code,n);S.data=n;save();brief();$("#next").disabled=false;getCabinet(code).then(cabLine);
- }catch(e){if(S.code!==code)return;$("#brief").innerHTML=`<div class="note" style="margin-top:20px">${e?.code==="rate_limited"?"The briefing service is busy. Try again in a moment.":"The briefing couldn't be loaded."} <button class="ghost" id="retry" style="margin-left:8px">Try again</button></div>`;$("#retry").onclick=()=>{S.code=null;pickCountry(code)}}
+ }catch(e){if(S.code!==code)return;$("#brief").innerHTML=`<div class="note" style="margin-top:20px">${e?.code==="rate_limited"?"The briefing service is busy. Try again in a moment.":"The briefing couldn't be loaded."}${e?.message&&e.message!=="empty"?`<br><span class="small mute">Reason: ${esc(String(e.message).slice(0,160))}</span>`:""} <button class="ghost" id="retry" style="margin-left:8px">Try again</button></div>`;$("#retry").onclick=()=>{S.code=null;pickCountry(code)}}
 }
 function dataPrompt(n){return`You supply reference data for a political simulation game that starts on 1 January 2025. Describe ${n} exactly as it stood on 1 January 2025: use only facts true at that date and that date's official country name. Return JSON only, with these keys:
 {"role": the office the player will hold (head of government, or the most powerful executive office),
@@ -2035,12 +2042,12 @@ function showBoot(menuOnly){
  bootMenu=menu;function menu(){bootDone=true;const has=S.step>0||!!S.g,signed=S.user?.via==="google";
   const desc=S.g&&S.data?`${S.leader?.name||""} · ${S.data.name} · ${dayStr(S.g.day||0)}`:S.data?`${S.data.name} · setting up`:has?"Setting up":"No saved game";
   const on=isOnline(),wait=!on&&!engineTried&&navigator.onLine;
-  $("#bmenu").innerHTML=`<div class="bconn ${on?"on":wait?"wait":"off"}"><i></i><span>${on?"Connected":wait?"Connecting to the game server…":"No connection. Mandate is an online game."}</span>${on||wait?"":`<button class="link" id="bRetry">Retry</button>`}</div><button class="bprim" id="bNew" ${on?"":"disabled"}>Start new game</button>
+  $("#bmenu").innerHTML=`<div class="bconn ${on?"on":wait?"wait":"off"}"><i></i><span>${on?"Connected":wait?"Connecting to the game server…":"No connection. Mandate is an online game."}</span>${on||wait?"":`<button class="link" id="bRetry">Retry</button>`}</div>${!on&&!wait&&connErr?`<p class="bconnerr">${esc(connErr)}</p>`:""}<button class="bprim" id="bNew" ${on?"":"disabled"}>Start new game</button>
    <button id="bLoad" ${has&&on?"":"disabled"}><span>Load game</span><small>${esc(desc)}</small></button>
    <button id="bSign" ${signed?"disabled":""}><span>${signed?"Signed in":"Sign up with Google"}</span><small>${signed?esc(S.user.name):"Save your government to your account"}</small></button>
    <button id="bCredits">Credits</button>
    <div class="bsoc"><span>Follow Mandate</span><div>${SOCIAL.map(([n,u])=>`<a ${u?`href="${esc(u)}" target="_blank" rel="noopener"`:`href="#" data-soon="1"`} class="bs">${n}</a>`).join("")}</div><p id="bsoon" class="small" hidden>Coming soon.</p></div>`;
-  let sure=false;const br=$("#bRetry");if(br)br.onclick=()=>{engineTried=false;menu();const p=window.claude?.use?.("sample");if(p)p.then(s=>setEngine(s||(ENGINE_URL?workerEngine():null))).catch(()=>setEngine(ENGINE_URL?workerEngine():null));else setEngine(ENGINE_URL?workerEngine():null)};
+  let sure=false;const br=$("#bRetry");if(br)br.onclick=()=>{engineTried=false;menu();const p=window.claude?.use?.("sample");if(p)p.then(s=>setEngine(s||(ENGINE_URL?workerEngine():null))).catch(()=>setEngine(ENGINE_URL?workerEngine():null));else connectWorker()};
   $("#bNew").onclick=()=>{if(S.g&&!sure){sure=true;$("#bNew").textContent="Replace your saved game? Click again";return}S={step:S.user?1:0,user:S.user};save();hideBoot();render()};
   $("#bLoad").onclick=()=>{hideBoot();render()};
   $("#bSign").onclick=()=>{S.signReturn=S.g?S.step:null;S.step=0;save();hideBoot();render()};
@@ -2507,7 +2514,7 @@ function vSettings(v){setTimeout(()=>{const b=$("#setupd");if(b)b.onclick=async(
  <div class="panel"><h3>Display</h3>
   ${row("loading","Loading screens","Full animation or quick loading.",[["full","Full"],["fast","Quick"]])}
   ${row("text","Text size","Make everything easier to read.",[["normal","Normal"],["large","Large"]])}</div>
- <div class="panel"><h3>Version</h3><p>Mandate ${esc(GAME_VER)} · save format ${SAVE_VER}</p><p class="dim small">New versions arrive automatically. Your saved game is upgraded when it loads, so you keep playing the same game.</p><div class="setbtns"><button class="ghost" id="setupd">Check for updates</button></div><p class="small" id="setupdmsg"></p></div>
+ <div class="panel"><h3>Version</h3><p>Mandate ${esc(GAME_VER)} · save format ${SAVE_VER}</p><p class="dim small">New versions install by themselves. Your game is saved first and carries on where you left it.</p><div class="setbtns"><button class="ghost" id="setupd">Check for updates</button></div><p class="small" id="setupdmsg"></p></div>
  <div class="panel"><h3>Connection</h3><p>${isOnline()?'<span class="pos">● Connected</span> — stories, reactions, calls and country data are generated live.':'<span class="neg">● Not connected</span> — reconnect to keep playing.'}</p></div>
  <div class="panel mwide"><h3>Saved game</h3><p class="dim small">Your game saves automatically in this browser.</p><div class="setbtns"><button id="setexp" class="ghost">Download save file</button><label class="ghost filebtn">Load save file<input type="file" id="setimp" accept="application/json" hidden></label><button id="setmenu" class="ghost">Main menu</button><button id="setreset" class="danger">Start over</button></div><p class="small" id="setmsg"></p></div></div>`;
  v.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{const k=b.dataset.set,val=b.dataset.v;st[k]=/^\d+$/.test(val)?+val:val;save();applySettings();renderView();updateHud()});
@@ -3174,9 +3181,11 @@ let updSeen=null;
 async function checkUpdate(manual){if(!/^https?:$/.test(location.protocol)||/claude|anthropic/.test(location.hostname))return manual?"here":null;
  try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return manual?"none":null;const j=await r.json();
   if(j&&j.v&&j.v!==GAME_VER){updSeen=j;showUpdate(j);return"new"}return manual?"latest":null}catch(e){return manual?"none":null}}
-function showUpdate(j){let b=$("#updbar");if(!b){b=document.createElement("div");b.id="updbar";b.className="updbar";document.body.appendChild(b)}
- b.innerHTML=`<span><b>A new version of Mandate is ready.</b> ${esc(j.notes||"")} Your game is saved and will carry on where you left it.</span><button id="updgo">Update now</button><button class="ghost" id="updlater">Later</button>`;b.hidden=false;
- $("#updgo").onclick=()=>{save();location.reload()};$("#updlater").onclick=()=>{b.hidden=true}}
+function showUpdate(j){ // updates install by themselves: save, then reload at a quiet moment
+ try{if(sessionStorage.getItem("mandate.upd")===j.v)return;sessionStorage.setItem("mandate.upd",j.v)}catch(e){}
+ const quiet=()=>!simBusy&&!document.querySelector("input:focus,textarea:focus")&&!$("#simload:not([hidden])");
+ const go=()=>{try{save()}catch(e){}location.reload()};
+ if(document.hidden||quiet())go();else{const t=setInterval(()=>{if(document.hidden||quiet()){clearInterval(t);go()}},2000)}}
 setInterval(()=>checkUpdate(),180000);addEventListener("focus",()=>{if(!updSeen)checkUpdate()});setTimeout(()=>checkUpdate(),4000);
 
 function spk(h,col2){if(h.length<2)return"";const W=110,H=28,mx=Math.max(...h),mn=Math.min(...h);return`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline fill="none" stroke="${col2}" stroke-width="1.6" points="${h.slice(-60).map((v,i,a)=>`${(i/(a.length-1)*W).toFixed(1)},${(H-2-(v-mn)/((mx-mn)||1)*(H-4)).toFixed(1)}`).join(" ")}"/></svg>`}

@@ -20,8 +20,8 @@ It takes about 20 minutes. You don't need to write any code. Button names on the
 ## Step 2: Create the Worker
 
 1. Go to **dash.cloudflare.com** and sign up.
-2. In the left menu, open **Workers & Pages**, then click **Create** → **Create Worker**.
-3. Name it, for example `mandate-engine`, and click **Deploy**.
+2. In the left menu, open **Workers & Pages** (it may be under **Compute**), then click **Create application**.
+3. Choose **Start with Hello World!** (on some screens it is called **Create Worker**). Name it, for example `mandate-engine`, and click **Deploy**.
 4. Click **Edit code**. Delete everything in the editor, paste in the whole of `worker.js`, and click **Deploy**.
 5. Copy the Worker's address, which looks like `https://mandate-engine.yourname.workers.dev`.
 6. Open that address in your browser. You should see `{"ok":true,"name":"Mandate engine"}`.
@@ -69,7 +69,7 @@ The easiest set-up that also makes updates painless is **GitHub + Cloudflare Pag
 
 1. Create a free account at **github.com** and make a new repository, for example `mandate`.
 2. Click **Add file** → **Upload files**, upload the four files, then click **Commit changes**.
-3. In Cloudflare, open **Workers & Pages** → **Create** → **Pages** → **Connect to Git**, and pick the `mandate` repository. Leave the build settings empty and click **Save and Deploy**.
+3. In Cloudflare, open **Workers & Pages** → **Create application** → the **Pages** tab → **Connect to Git** (or **Import an existing Git repository**), and pick the `mandate` repository. Leave the build settings empty and click **Save and Deploy**.
 4. After a minute your game is live at `https://mandate.pages.dev` (or similar). You can add your own domain under **Custom domains**.
 5. Put that address into `ALLOWED_ORIGIN` from Step 3, for example `https://mandate.pages.dev`.
 
